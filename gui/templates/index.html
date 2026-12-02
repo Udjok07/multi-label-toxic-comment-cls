@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ToxDet — Multi-Label Toxic Comment Classification</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <div class="navbar-inner">
+            <div class="brand">
+                <div class="brand-icon" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+                <span class="brand-name">ToxDet</span>
+                <span class="brand-divider" aria-hidden="true"></span>
+                <span class="brand-subtitle">Multi-Label Toxic Comment Classification</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="hero">
+            <h1 class="hero-title">Prediksi toksisitas komentar</h1>
+            <p class="hero-subtitle">
+                Identifikasi potensi toksisitas dalam teks melalui enam label yang dapat muncul bersamaan.
+            </p>
+        </section>
+
+        <section class="workspace">
+            <!-- Left Column: Input -->
+            <div class="panel panel-input">
+                <div class="section-heading">
+                    <span class="section-num">01</span>
+                    <h2>Komentar</h2>
+                </div>
+
+                <div class="input-header">
+                    <label for="commentInput" class="input-label">Masukkan komentar</label>
+                    <span class="input-hint">Satu komentar</span>
+                </div>
+
+                <div class="textarea-card">
+                    <textarea
+                        id="commentInput"
+                        rows="7"
+                        placeholder="Tulis atau tempel komentar yang ingin dianalisis di sini..."
+                    ></textarea>
+                    <div class="textarea-footer">
+                        <span id="charCount">0 karakter</span>
+                    </div>
+                </div>
+
+                <div id="errorMessage" class="error-message" role="alert" hidden></div>
+
+                <div class="action-row">
+                    <button id="analyzeBtn" type="button" class="btn-primary">
+                        <span class="btn-text">Analyze</span>
+                        <svg class="btn-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M3.5 8H12.5M12.5 8L8.5 4M12.5 8L8.5 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                    <button id="clearBtn" type="button" class="btn-ghost">Hapus teks</button>
+                </div>
+
+                <hr class="divider">
+
+                <div class="info-note">
+                    <p class="info-note-title">Satu komentar, beberapa kemungkinan.</p>
+                    <p class="info-note-body">
+                        Setiap label dinilai secara independen. Sebuah komentar dapat memiliki lebih dari satu label.
+                    </p>
+                </div>
+            </div>
+
+            <div class="column-divider" aria-hidden="true"></div>
+
+            <!-- Right Column: Prediction Results -->
+            <div class="panel panel-output">
+                <div class="section-heading">
+                    <span class="section-num">02</span>
+                    <h2>Hasil prediksi</h2>
+                </div>
+
+                <div class="summary-card">
+                    <div class="summary-left">
+                        <span class="summary-caption">LABEL YANG DIPREDIKSI</span>
+                        <div id="predictedBadges" class="badges-wrap">
+                            <span class="badge badge-empty">Belum ada prediksi</span>
+                        </div>
+                    </div>
+                    <div id="predictedRatio" class="summary-ratio">0 / {{ label_columns|length }}</div>
+                </div>
+
+                <div class="threshold-row">
+                    <label for="thresholdInput" class="threshold-label">Threshold</label>
+                    <input
+                        id="thresholdInput"
+                        type="number"
+                        class="threshold-input"
+                        value="{{ default_threshold }}"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                    >
+                </div>
+
+                <div class="results-table">
+                    <div class="results-head">
+                        <span>LABEL</span>
+                        <span>PROBABILITAS</span>
+                        <span></span>
+                        <span>KEPUTUSAN</span>
+                    </div>
+
+                    <div id="resultsBody" class="results-body">
+                        {% for label in label_columns %}
+                        <div class="result-row" data-label="{{ label }}">
+                            <span class="label-name">{{ label }}</span>
+                            <div class="prob-bar-track">
+                                <div class="prob-bar-fill" style="width: 0%;"></div>
+                                <div class="threshold-marker" style="left: {{ (default_threshold|float * 100)|round(2) }}%;"></div>
+                            </div>
+                            <span class="prob-value">0.00</span>
+                            <span class="decision-text">
+                                <span class="decision-icon">—</span>
+                                <span class="decision-label">Belum dianalisis</span>
+                            </span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="disclaimer-banner">
+            <svg class="disclaimer-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.75" stroke="currentColor" stroke-width="1.4"/>
+                <path d="M8 7.2V11.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                <circle cx="8" cy="4.9" r="0.8" fill="currentColor"/>
+            </svg>
+            <span>Keluaran ini adalah prediksi model dan dapat salah.</span>
+        </div>
+
+        <footer class="footer">
+            <span>Machine Learning Project. Udjok 2026</span>
+        </footer>
+    </main>
+
+    <script>
+        window.TOXDET_LABELS = {{ label_columns | tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
