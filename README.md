@@ -1,6 +1,6 @@
 # Multi-Label Toxic Comment Classification
 
-Project klasifikasi *toxic comments* menggunakan pendekatan **Multi-Label Text Classification** dengan arsitektur Transformer, yaitu **DistilRoBERTa-base**.
+Project klasifikasi *toxic comments* menggunakan pendekatan **Multi-Label Text Classification** dengan arsitektur Transformer, yaitu **DistilRoBERTa-base**, lengkap dengan pipeline modular (`src/`) dan antarmuka web **ToxDet** berbasis Flask (`gui/`).
 
 Project ini bertujuan untuk mengidentifikasi beberapa kategori toxic pada sebuah komentar secara bersamaan. Model memprediksi enam kategori toxic berdasarkan isi teks komentar.
 
@@ -23,7 +23,7 @@ Karena satu komentar dapat memiliki lebih dari satu kategori, project ini menggu
 
 Model yang digunakan:
 
-- **Pretrained Model:** DistilRoBERTa-base
+- **Pretrained Model:** `distilroberta-base`
 - **Framework:** PyTorch
 - **Transformer Library:** Hugging Face Transformers
 - **Loss Function:** Binary Cross Entropy with Logits Loss (`BCEWithLogitsLoss`)
@@ -64,11 +64,9 @@ File dataset yang digunakan dalam project ini berada di dalam folder `data/`.
 | `train_toxic_split.csv` | Training set hasil pembagian dataset |
 | `validation_toxic_split.csv` | Validation set hasil pembagian dataset |
 
-Catatan: Nama file mengikuti struktur dataset lokal project. Gunakan file yang sesuai dengan tahapan eksperimen di notebook.
-
 ## Experimental Configuration
 
-Konfigurasi dasar model:
+Konfigurasi final model terbaik:
 
 | Parameter | Configuration |
 |---|---|
@@ -79,66 +77,72 @@ Konfigurasi dasar model:
 | Epoch | 3 |
 | Weight Decay | 0.01 |
 | Random Seed | 42 |
+| Classification Threshold | 0.50 |
 | Number of Labels | 6 |
-| Loss Function | BCEWithLogitsLoss |
-| Optimizer | AdamW |
+| Loss Function | `BCEWithLogitsLoss` |
+| Optimizer | `AdamW` |
 
-## Hyperparameter Experiments
+## Hyperparameter Experiments & Threshold Selection
 
-Hyperparameter tuning dilakukan untuk menganalisis pengaruh learning rate, batch size, dan jumlah epoch terhadap performa model.
+Hyperparameter tuning dilakukan secara bertahap untuk menganalisis pengaruh *learning rate*, *batch size*, dan jumlah *epoch* terhadap performa model pada validation set:
 
-Kandidat hyperparameter yang diuji:
+| Hyperparameter | Candidate Values | Selected |
+|---|---|---|
+| Learning Rate | `2e-5`, `3e-5`, `5e-5` | `2e-5` |
+| Batch Size | `16`, `32` | `16` |
+| Epoch | `3`, `5` | `3` |
+| Threshold | `0.3`, `0.4`, `0.5`, `0.6`, `0.7` | `0.50` |
 
-| Hyperparameter | Candidate Values |
+### Threshold Selection (Validation Set)
+
+Pemilihan threshold dilakukan pada validation set dengan **Macro F1** sebagai metrik utama karena distribusi keenam label tidak seimbang (`data/experiments/threshold_selection_results.csv`):
+
+| Threshold | Micro Precision | Micro Recall | Micro F1 | Macro Precision | Macro Recall | Macro F1 | Hamming Loss |
+|---|---|---|---|---|---|---|---|
+| 0.3 | 0.7551 | 0.9499 | 0.8414 | 0.6048 | 0.8708 | 0.7029 | 0.1297 |
+| 0.4 | 0.7853 | 0.9311 | 0.8520 | 0.6318 | 0.8294 | 0.7113 | 0.1171 |
+| **0.5** | **0.8169** | **0.9095** | **0.8607** | **0.6673** | **0.7871** | **0.7198** | **0.1066** |
+| 0.6 | 0.8435 | 0.8793 | 0.8610 | 0.6973 | 0.7292 | 0.7096 | 0.1028 |
+| 0.7 | 0.8775 | 0.8323 | 0.8543 | 0.7459 | 0.6587 | 0.6838 | 0.1028 |
+
+Threshold **0.50** dipilih karena menghasilkan **Macro F1** tertinggi (`0.7198`).
+
+## Final Test Evaluation
+
+Evaluasi akhir dilakukan pada test set menggunakan checkpoint terbaik (`checkpoint_epoch_3.pt`) dan threshold `0.50` (`data/final_evaluation/`):
+
+### Overall Test Metrics
+
+| Metric | Score |
 |---|---|
-| Learning Rate | 2e-5, 3e-5, 5e-5 |
-| Batch Size | 16, 32 |
-| Epoch | 3, 5 |
+| Micro Precision | 0.8233 |
+| Micro Recall | 0.8920 |
+| Micro F1 | 0.8563 |
+| Macro Precision | 0.6649 |
+| Macro Recall | 0.8125 |
+| Macro F1 | 0.7229 |
+| Hamming Loss | 0.1159 |
 
-Eksperimen dilakukan secara bertahap dengan mempertahankan parameter lainnya agar pengaruh setiap hyperparameter dapat dianalisis.
+### Per-Label Classification Report (Test Set)
 
-### Experiment Stages
+| Label | Precision | Recall | F1-Score | Support |
+|---|---|---|---|---|
+| `toxic` | 0.9763 | 0.9944 | 0.9853 | 6090 |
+| `severe_toxic` | 0.3215 | 0.5913 | 0.4165 | 367 |
+| `obscene` | 0.8236 | 0.8158 | 0.8197 | 3691 |
+| `threat` | 0.5029 | 0.8341 | 0.6275 | 211 |
+| `insult` | 0.7423 | 0.8488 | 0.7920 | 3427 |
+| `identity_hate` | 0.6228 | 0.7907 | 0.6968 | 712 |
 
-1. **Learning Rate Experiment**
+## Web GUI (ToxDet)
 
-   Menguji learning rate 2e-5, 3e-5, dan 5e-5 dengan konfigurasi batch size 16 dan 3 epoch.
+Project ini dilengkapi antarmuka web **ToxDet** yang dibangun dengan **Flask + HTML/CSS/JavaScript** di folder `gui/` dan terintegrasi langsung dengan `src/inference.py`.
 
-2. **Batch Size Experiment**
-
-   Menggunakan learning rate 2e-5 untuk membandingkan batch size 16 dan 32 dengan 3 epoch.
-
-3. **Epoch Experiment**
-
-   Menguji 3 dan 5 epoch menggunakan konfigurasi learning rate dan batch size terbaik dari eksperimen sebelumnya.
-
-4. **Model Selection**
-
-   Membandingkan hasil eksperimen untuk menentukan konfigurasi model terbaik berdasarkan performa validation set.
-
-5. **Threshold Selection**
-
-   Menguji beberapa nilai classification threshold menggunakan validation set setelah model terbaik ditentukan.
-
-6. **Final Test Evaluation**
-
-   Melakukan evaluasi akhir menggunakan test set dengan model dan threshold yang telah ditetapkan.
-
-**Project Status:** Hyperparameter tuning masih berlangsung. Hasil akhir model dan threshold belum ditetapkan.
-
-## Evaluation Metrics
-
-Evaluasi model menggunakan beberapa metrik berikut:
-
-- Micro Precision
-- Micro Recall
-- Micro F1-score
-- Macro Precision
-- Macro Recall
-- Macro F1-score
-- Per-label Precision, Recall, dan F1-score
-- Hamming Loss
-
-Macro F1-score menjadi salah satu metrik utama dalam pemilihan model karena distribusi keenam label tidak seimbang.
+Fitur utama UI:
+- Input komentar teks dengan *live character counter* dan tombol *Hapus teks*.
+- Analisis multi-label secara langsung melalui endpoint `POST /predict`.
+- Ringkasan label yang diprediksi (`X / 6`) beserta badge label aktif.
+- Pengaturan **Threshold** dinamis dengan garis penanda pada *progress bar* probabilitas setiap label.
 
 ## Project Structure
 
@@ -150,13 +154,19 @@ Multi-Label-Toxic-Comment-Classification/
 ├── data/
 │   ├── checkpoint_baseline/
 │   │   └── baseline_evaluation.csv
-│   │
 │   ├── experiments/
 │   │   ├── BatchSize_32/
+│   │   ├── Epoch_5_BS_16/
 │   │   ├── LR_3e-5/
 │   │   ├── LR_5e-5/
-│   │   └── learning_rate_evaluation.csv
-│   │
+│   │   ├── batch_size_32_evaluation.csv
+│   │   ├── epoch_5_evaluation.csv
+│   │   ├── learning_rate_evaluation.csv
+│   │   └── threshold_selection_results.csv
+│   ├── final_evaluation/
+│   │   ├── final_test_classification_report.csv
+│   │   ├── final_test_metrics.csv
+│   │   └── final_test_predictions.csv
 │   ├── non_toxic_data.csv
 │   ├── non_toxic_test.csv
 │   ├── toxic_data.csv
@@ -165,38 +175,51 @@ Multi-Label-Toxic-Comment-Classification/
 │   └── validation_toxic_split.csv
 │
 ├── gui/
+│   ├── static/
+│   │   ├── css/
+│   │   │   └── style.css
+│   │   └── js/
+│   │       └── app.js
+│   ├── templates/
+│   │   └── index.html
+│   └── app.py
 │
 ├── notebooks/
-│   ├── MultiLabelToxicCommentClassificationNotebook.ipynb
+│   ├── MultiLabelToxicCommentClassificationNotebook_Temp2.ipynb
 │   └── ProcessingDataTest.ipynb
 │
 ├── src/
+│   ├── config.py
+│   ├── data_loader.py
+│   ├── evaluation.py
+│   ├── inference.py
+│   ├── model.py
+│   ├── preprocessing.py
+│   └── train.py
 │
+├── check_checkpoint.py
+├── test_evaluation.py
+├── test_inference.py
+├── test_model.py
+├── test_preprocessing.py
+├── test_train.py
 ├── .gitignore
 ├── requirements.txt
 └── README.md
 ```
 
 Catatan:
-- Checkpoint model (`.pt`, `.pth`) tidak disertakan dalam repository.
+- Checkpoint model (`.pt`, `.pth`) tidak disertakan dalam repository karena ukuran file yang besar.
 - Dataset CSV dan hasil evaluasi disertakan sesuai kebutuhan project.
-- Folder `src` dan `gui` disiapkan untuk pengembangan tahap selanjutnya.
 
 ## Installation and Setup
 
-Project ini dapat dijalankan menggunakan virtual environment Python.
-
-Pengguna dapat menggunakan Miniconda, Anaconda, atau Python `venv`.
+Project ini dapat dijalankan menggunakan virtual environment Python (Miniconda, Anaconda, atau Python `venv`).
 
 ### 1. Clone Repository
 
 ```bash
 git clone https://github.com/Udjok07/multi-label-toxic-comment-cls.git
-```
-
-Masuk ke direktori project:
-
-```bash
 cd Multi-Label-Toxic-Comment-Classification
 ```
 
@@ -232,15 +255,27 @@ pip install -r requirements.txt
 
 ### 4. Install PyTorch
 
-Instalasi PyTorch perlu disesuaikan dengan sistem operasi dan ketersediaan GPU masing-masing.
+Instalasi PyTorch perlu disesuaikan dengan sistem operasi dan ketersediaan GPU masing-masing. Untuk GPU NVIDIA, gunakan instruksi instalasi dari [PyTorch Official Installation Guide](https://pytorch.org/get-started/locally/).
 
-Untuk GPU NVIDIA, gunakan instruksi instalasi yang sesuai dari:
+## How to Run
 
-[PyTorch Official Installation Guide](https://pytorch.org/get-started/locally/)
+### 1. Menjalankan Web GUI (ToxDet)
 
-### 5. Run Jupyter Notebook
+Pastikan model checkpoint (`data/checkpoint_baseline/checkpoint_epoch_3.pt`) tersedia, lalu jalankan dari root folder project:
 
-Jalankan:
+```bash
+python gui/app.py
+```
+
+Buka browser dan akses `http://127.0.0.1:5000`.
+
+### 2. Menjalankan Pengujian Inference (CLI)
+
+```bash
+python test_inference.py
+```
+
+### 3. Menjalankan Jupyter Notebook
 
 ```bash
 jupyter notebook
@@ -255,6 +290,7 @@ Project dikembangkan menggunakan:
 - Python
 - PyTorch
 - Hugging Face Transformers
+- Flask
 - Jupyter Notebook
 - Visual Studio Code
 - NVIDIA GeForce RTX 3050 Laptop GPU (4 GB VRAM)
@@ -263,16 +299,15 @@ Kebutuhan hardware dapat berbeda tergantung batch size, sequence length, dan kon
 
 ## Repository Notes
 
-- Gunakan validation set untuk pemilihan model dan threshold.
+- Validation set digunakan untuk pemilihan model dan threshold.
 - Test set hanya digunakan untuk evaluasi final.
-- Jangan menggunakan test set untuk tuning hyperparameter atau threshold.
 - Checkpoint model tidak disertakan dalam repository karena ukuran file yang besar.
 - Pastikan dependency dan konfigurasi environment sesuai dengan perangkat yang digunakan.
 
 ## Author
 
-Developed as a machine learning project focused on Multi-Label Toxic Comment Classification.
+Developed by **Udjok** (2026) as a machine learning project focused on Multi-Label Toxic Comment Classification.
 
 ---
 
-**Project Status:** In Development 🚧
+**Project Status:** Completed ✅
