@@ -197,12 +197,6 @@ Multi-Label-Toxic-Comment-Classification/
 │   ├── preprocessing.py
 │   └── train.py
 │
-├── check_checkpoint.py
-├── test_evaluation.py
-├── test_inference.py
-├── test_model.py
-├── test_preprocessing.py
-├── test_train.py
 ├── .gitignore
 ├── requirements.txt
 └── README.md
