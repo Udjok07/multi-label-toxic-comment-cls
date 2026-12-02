@@ -52,3 +52,13 @@ wandb/
 # ==================================
 .DS_Store
 Thumbs.db
+
+# ==================================
+# File Testing
+# ==================================
+test_preprocessing.py
+test_model.py
+test_train.py
+test_evaluation.py
+check_checkpoint.py
+test_inference.py
